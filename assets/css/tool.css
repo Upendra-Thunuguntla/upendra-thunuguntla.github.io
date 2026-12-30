@@ -1629,3 +1629,106 @@
 .file-hidden-input {
     display: none !important;
 }
+
+/* Workspaces use the same visual language without changing their controls. */
+.tool-hero {
+    background: var(--bg);
+    border-bottom-color: var(--border);
+    padding: 2rem 0;
+}
+.tool-hero-inner { gap: 1.25rem; }
+.tool-page-icon { font-size: 2.25rem; filter: none; }
+.tool-hero-text h1 { font-size: clamp(1.7rem, 3vw, 2.4rem); }
+.tool-breadcrumb { color: var(--text-muted); }
+.tool-breadcrumb a { color: var(--text-subtle); }
+.tool-workspace { padding-top: 1.5rem; }
+.workspace-grid { gap: 1.25rem; }
+.workspace-panel { min-width: 0; }
+.panel-header { gap: 0.75rem; flex-wrap: wrap; }
+.panel-title {
+    color: var(--text);
+    font-size: 0.875rem;
+    letter-spacing: normal;
+    text-transform: none;
+}
+.editor-wrapper {
+    background: var(--surface);
+    border-color: var(--border);
+    border-radius: var(--radius-md);
+}
+.editor-wrapper:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.2);
+}
+.code-textarea, .code-output { line-height: 1.6; }
+.code-output { background: var(--surface); color: var(--text); }
+.code-output::placeholder { color: var(--text-muted); opacity: 1; }
+.workspace-grid-3col .panel-header {
+    align-items: flex-start;
+    flex-direction: column;
+}
+.action-card, .options-bar { box-shadow: none; border-radius: var(--radius-md); }
+.tool-page .btn-convert-middle,
+.tool-page .badge-pulse {
+    background: var(--button-bg);
+    color: var(--button-text);
+    box-shadow: none;
+}
+/* Selected toggles and step markers use the vivid signal blue so they read at a glance. */
+.tool-page .mode-btn.active,
+.tool-page .mode-toggle-btn.active,
+.converter-mode-segmented button[aria-pressed="true"] {
+    background: var(--signal);
+    color: var(--signal-text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.converter-mode-segmented button[aria-pressed="false"]:hover {
+    background: var(--surface-3);
+    color: var(--text);
+}
+.how-to-step::before {
+    width: 2rem;
+    height: 2rem;
+    background: var(--signal);
+    color: var(--signal-text);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 0 0 4px rgba(var(--signal-rgb), 0.18);
+}
+.how-to-step:hover { transform: none; }
+.how-to-step:hover::before { box-shadow: 0 0 0 6px rgba(var(--signal-rgb), 0.22); }
+@media (prefers-reduced-motion: no-preference) {
+    .how-to-step::before { transition: box-shadow 180ms ease; }
+}
+.tool-page .btn-convert-middle:hover:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+}
+.tool-page .btn-convert-middle:disabled {
+    background: var(--surface-2);
+    color: var(--text-muted);
+}
+.tool-page .badge-pulse { animation: none; }
+.file-dropzone { background: var(--surface); }
+.file-dropzone:hover, .file-dropzone.drag-active {
+    background: var(--surface-2);
+    box-shadow: none;
+}
+.code-textarea.drag-active, .editor-wrapper.drag-active {
+    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.2) !important;
+}
+.switch input:focus-visible + .slider {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+@media (max-width: 899px) {
+    .workspace-grid-3col .workspace-middle { padding-top: 0 !important; }
+    .workspace-grid-3col .action-card { flex-direction: row; }
+    .workspace-grid-3col .action-card > hr { display: none; }
+    .workspace-grid-3col .action-card .btn-convert-middle { flex: none; }
+}
+@media (max-width: 768px) {
+    .tool-hero-inner { flex-direction: row; align-items: flex-start; text-align: left; }
+    .workspace-grid { grid-template-columns: minmax(0, 1fr) !important; }
+    .panel-actions { flex-wrap: wrap; }
+}

@@ -16,8 +16,14 @@ const toolDir = path.join(rootDir, 'tools', 'mule-debug-package-finder');
 const csvPath = path.join(toolDir, 'debug-packages.csv');
 const htmlPath = path.join(toolDir, 'index.html');
 // Published publicly (served by GitHub Pages) so the Worker can fetch the current
-// package list live at request time — adding a CSV row never requires a Worker redeploy.
-const allowlistPath = path.join(toolDir, 'packages.json');
+// connector list live at request time — adding a CSV row never requires a Worker redeploy.
+const allowlistPath = path.join(toolDir, 'connectors.json');
+
+// Copy ranks are keyed by connector name without the leading ⚠️ "unverified" marker,
+// so a count survives the row being verified. Keep in sync with rankKey() in script.js.
+function rankKey(connector) {
+    return connector.replace(/^[\u26A0\uFE0F\s]+/, '').trim();
+}
 
 function parseCsv(text) {
     const rows = [];
@@ -85,20 +91,25 @@ function renderPackages(packages, kind) {
     return packages.map(p => `<button type="button" class="pkg-chip${kind === 'driver' ? ' pkg-chip-driver' : ''}" data-package="${escapeHtml(p)}" title="Click to copy this package name"><span class="pkg-chip-text">${escapeHtml(p)}</span><i class="fas fa-copy pkg-chip-copy-icon" aria-hidden="true"></i></button>`).join('\n                            ');
 }
 
-function renderRow(item) {
+function renderNoteInfo(item, index) {
+    const notes = [item.instructions, item.versionNotes].filter(Boolean);
+    if (!notes.length) return '';
+    const id = `pkg-note-${index + 1}`;
+    return `<span class="pkg-note-wrap"><button type="button" class="pkg-note-btn" aria-label="Notes for ${escapeHtml(item.connector)}" aria-expanded="false" aria-controls="${id}" aria-describedby="${id}"><i class="fas fa-info" aria-hidden="true"></i></button><span class="pkg-note-pop" id="${id}" role="tooltip">${notes.map(note => `<span class="pkg-note">${escapeHtml(note)}</span>`).join('')}</span></span>`;
+}
+
+function renderRow(item, index) {
     const allPackages = [...item.connectorPackages, ...item.driverPackages];
     const packagesAttr = escapeHtml(allPackages.join(', '));
     const searchText = escapeHtml([item.connector, item.description, ...allPackages, item.instructions, item.versionNotes].join(' '));
-    const notes = [item.instructions, item.versionNotes].filter(Boolean).map(note => `<div class="pkg-note">${escapeHtml(note)}</div>`).join('');
     return `                    <div class="pkg-row" role="row" data-connector="${escapeHtml(item.connector)}" data-description="${escapeHtml(item.description)}" data-packages="${packagesAttr}" data-search="${searchText}">
-                        <div class="pkg-col-connector" role="cell">${escapeHtml(item.connector)}</div>
+                        <div class="pkg-col-connector" role="cell"><span class="pkg-connector-name">${escapeHtml(item.connector)}</span>${renderNoteInfo(item, index)}</div>
                         <div class="pkg-col-desc" role="cell">${escapeHtml(item.description)}</div>
                         <div class="pkg-col-packages" role="cell">
                             <div class="pkg-package-label">Connector</div>
                             ${renderPackages(item.connectorPackages, 'connector')}
                             ${item.driverPackages.length ? `<div class="pkg-package-label">Driver</div>${renderPackages(item.driverPackages, 'driver')}` : ''}
                         </div>
-                        <div class="pkg-col-notes" role="cell">${notes || '<span class="pkg-muted">No additional notes</span>'}</div>
                         <div class="pkg-col-actions" role="cell">
                             <button class="btn-icon pkg-copy-log4j" type="button" title="Copy log4j2 AsyncLogger snippet" aria-label="Copy log4j2 snippet for ${escapeHtml(item.connector)}">
                                 <i class="fas fa-file-code"></i>
@@ -129,11 +140,13 @@ function main() {
     fs.writeFileSync(htmlPath, html, 'utf8');
     console.log(`Rendered ${data.length} connector rows into ${path.relative(rootDir, htmlPath)}`);
 
-    // Keep the Worker's live-fetched package list in sync with the CSV.
-    const allPackages = [...new Set(data.flatMap(item => [...item.connectorPackages, ...item.driverPackages]))].sort();
+    // Keep the Worker's live-fetched connector list in sync with the CSV.
+    const keys = data.map(item => rankKey(item.connector));
+    const duplicates = keys.filter((key, i) => keys.indexOf(key) !== i);
+    if (duplicates.length) throw new Error(`Duplicate connector names (used as rank keys): ${[...new Set(duplicates)].join(', ')}`);
     fs.mkdirSync(path.dirname(allowlistPath), { recursive: true });
-    fs.writeFileSync(allowlistPath, JSON.stringify(allPackages, null, 2) + '\n', 'utf8');
-    console.log(`Wrote ${allPackages.length} package names into ${path.relative(rootDir, allowlistPath)}`);
+    fs.writeFileSync(allowlistPath, JSON.stringify([...keys].sort(), null, 2) + '\n', 'utf8');
+    console.log(`Wrote ${keys.length} connector names into ${path.relative(rootDir, allowlistPath)}`);
 }
 
 main();

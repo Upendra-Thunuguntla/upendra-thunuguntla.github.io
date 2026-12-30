@@ -3,23 +3,25 @@
 // to avoid any collision with the existing api.upendra.fyi Vercel resume backend.
 // Everything else on the zone continues to be served by GitHub Pages, untouched.
 //
-// Storage model: a single KV key ("ranks") holding { "package.name": count, ... }.
+// Storage model: a single KV key ("ranks") holding { "Connector Name": count, ... }.
+// Counts are keyed by connector, not package, because one package can appear in
+// several connectors' rows (which skewed the "Most Copied" sort).
 // This keeps each request to exactly one KV read (+ one write for /api/pkg-ranks/track),
 // well inside the Workers free-tier KV limits for a low-traffic personal site.
 //
-// Package validation is redeploy-free by design:
-//   1. Structural check — must look like a real Java package name.
-//   2. Best-effort stricter check against the live packages.json published by
+// Connector validation is redeploy-free by design:
+//   1. Structural check — short, plain connector-name characters only.
+//   2. Best-effort stricter check against the live connectors.json published by
 //      the static site (scripts/render-debug-packages.js keeps it in sync with
 //      the CSV on every push). Cached at the edge; if unreachable, we simply
 //      fall back to the structural check alone rather than failing closed.
 
 const RANKS_KEY = 'ranks';
-const PACKAGE_NAME_RE = /^[a-zA-Z_$][\w$]*(\.[a-zA-Z_$][\w$]*)+$/;
-const MAX_PACKAGE_LENGTH = 200;
-const MAX_TRACKED_PACKAGES = 300; // bounds storage/abuse even without a fixed allowlist
+const CONNECTOR_NAME_RE = /^[\w .()&+\/'-]+$/;
+const MAX_CONNECTOR_LENGTH = 100;
+const MAX_TRACKED_CONNECTORS = 300; // bounds storage/abuse even without a fixed allowlist
 
-const LIVE_ALLOWLIST_URL = 'https://upendra.fyi/tools/mule-debug-package-finder/packages.json';
+const LIVE_ALLOWLIST_URL = 'https://upendra.fyi/tools/mule-debug-package-finder/connectors.json';
 const LIVE_ALLOWLIST_CACHE_TTL = 3600; // seconds
 
 // Counts are anonymous/aggregate (no PII), so open CORS is safe here and lets
@@ -35,11 +37,11 @@ function json(body, status = 200) {
     return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 }
 
-function isValidPackageFormat(pkg) {
-    return typeof pkg === 'string' && pkg.length > 0 && pkg.length <= MAX_PACKAGE_LENGTH && PACKAGE_NAME_RE.test(pkg);
+function isValidConnectorFormat(name) {
+    return typeof name === 'string' && name.length > 0 && name.length <= MAX_CONNECTOR_LENGTH && CONNECTOR_NAME_RE.test(name);
 }
 
-// Returns a Set of currently-known packages, or null if the live list couldn't be fetched.
+// Returns a Set of currently-known connectors, or null if the live list couldn't be fetched.
 async function fetchLiveAllowlist() {
     try {
         const res = await fetch(LIVE_ALLOWLIST_URL, {
@@ -68,28 +70,28 @@ async function handleTrack(request, env) {
         return json({ error: 'Invalid JSON body' }, 400);
     }
 
-    const pkg = typeof body?.package === 'string' ? body.package.trim() : '';
-    if (!isValidPackageFormat(pkg)) {
-        return json({ error: 'Invalid package format' }, 400);
+    const connector = typeof body?.connector === 'string' ? body.connector.trim() : '';
+    if (!isValidConnectorFormat(connector)) {
+        return json({ error: 'Invalid connector name' }, 400);
     }
 
     // Best-effort stricter check — only enforced when the live list is reachable.
     const liveAllowlist = await fetchLiveAllowlist();
-    if (liveAllowlist && !liveAllowlist.has(pkg)) {
-        return json({ error: 'Unknown package' }, 400);
+    if (liveAllowlist && !liveAllowlist.has(connector)) {
+        return json({ error: 'Unknown connector' }, 400);
     }
 
     const raw = await env.PACKAGE_RANKS.get(RANKS_KEY);
     const ranks = raw ? JSON.parse(raw) : {};
 
-    if (!(pkg in ranks) && Object.keys(ranks).length >= MAX_TRACKED_PACKAGES) {
+    if (!(connector in ranks) && Object.keys(ranks).length >= MAX_TRACKED_CONNECTORS) {
         return json({ error: 'Tracking capacity reached' }, 429);
     }
 
-    ranks[pkg] = (ranks[pkg] || 0) + 1;
+    ranks[connector] = (ranks[connector] || 0) + 1;
     await env.PACKAGE_RANKS.put(RANKS_KEY, JSON.stringify(ranks));
 
-    return json({ ok: true, package: pkg, count: ranks[pkg] });
+    return json({ ok: true, connector, count: ranks[connector] });
 }
 
 export default {

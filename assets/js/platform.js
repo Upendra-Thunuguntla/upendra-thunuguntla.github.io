@@ -421,7 +421,17 @@ function initToolSwitcher() {
             : 'No tools found. Try another name or keyword.';
     }
 
+    function closeDropdownMode() {
+        dialog.classList.remove('is-dropdown');
+        dialog.style.removeProperty('top');
+        dialog.style.removeProperty('left');
+    }
+
     function openSwitcher() {
+        if (dialog.open && dialog.classList.contains('is-dropdown')) {
+            dialog.close();
+            closeDropdownMode();
+        }
         const otherModalOpen = Array.from(document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]'))
             .some(modal => modal.getClientRects().length > 0 && getComputedStyle(modal).visibility !== 'hidden');
         if (dialog.open || otherModalOpen) return;
@@ -445,9 +455,74 @@ function initToolSwitcher() {
     }
 
     triggers.forEach(button => {
-        button.addEventListener('click', openSwitcher);
+        button.addEventListener('click', () => {
+            // A click on the header trigger while its hover dropdown is open pins it instead of reopening.
+            if (button === trigger && dialog.open && dialog.classList.contains('is-dropdown')) {
+                dropdownPinned = true;
+                clearTimeout(hoverTimer);
+                search.focus();
+                return;
+            }
+            openSwitcher();
+        });
         button.title = 'Switch tools (Ctrl/Cmd + K)';
     });
+
+    // Desktop header trigger opens as a hover dropdown; touch, keyboard, and the side tab keep the click dialog.
+    const canHover = window.matchMedia('(hover: hover) and (pointer: fine)');
+    let hoverTimer;
+    let dropdownPinned = false;
+
+    function openDropdown() {
+        if (dialog.open || !canHover.matches || mobile.matches) return;
+        const otherModalOpen = document.querySelector('dialog[open]:not(#tool-switcher), [role="dialog"][aria-modal="true"]');
+        if (otherModalOpen) return;
+        dropdownPinned = false;
+        previousFocus = null;
+        previousOverflow = document.body.style.overflow;
+        search.value = '';
+        applyToolOrder();
+        filterTools();
+        dialog.classList.add('is-dropdown');
+        // Setting `open` directly (not show()) avoids the dialog focusing steps, so hover never steals focus.
+        dialog.setAttribute('open', '');
+        const rect = trigger.getBoundingClientRect();
+        const left = Math.min(Math.max(8, rect.left), window.innerWidth - dialog.offsetWidth - 8);
+        dialog.style.top = `${Math.round(rect.bottom + 8)}px`;
+        dialog.style.left = `${Math.round(left)}px`;
+        triggers.forEach(button => button.setAttribute('aria-expanded', 'true'));
+    }
+
+    function scheduleDropdownClose() {
+        clearTimeout(hoverTimer);
+        if (!dialog.classList.contains('is-dropdown') || dropdownPinned) return;
+        hoverTimer = setTimeout(() => {
+            if (dialog.open && dialog.classList.contains('is-dropdown') && !dropdownPinned) dialog.close();
+        }, 280);
+    }
+
+    trigger.addEventListener('mouseenter', () => {
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(openDropdown, 120);
+    });
+    trigger.addEventListener('mouseleave', scheduleDropdownClose);
+    dialog.addEventListener('mouseenter', () => {
+        if (dialog.classList.contains('is-dropdown')) clearTimeout(hoverTimer);
+    });
+    dialog.addEventListener('mouseleave', scheduleDropdownClose);
+    dialog.addEventListener('focusin', () => {
+        if (dialog.classList.contains('is-dropdown')) dropdownPinned = true;
+    });
+    document.addEventListener('pointerdown', event => {
+        if (!dialog.open || !dialog.classList.contains('is-dropdown')) return;
+        if (!dialog.contains(event.target) && !trigger.contains(event.target)) dialog.close();
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && dialog.open && dialog.classList.contains('is-dropdown')) dialog.close();
+    });
+    window.addEventListener('scroll', () => {
+        if (dialog.open && dialog.classList.contains('is-dropdown') && !dropdownPinned) dialog.close();
+    }, { passive: true });
     search.addEventListener('input', filterTools);
     dialog.querySelector('.tool-switcher-close').addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', event => {
@@ -457,6 +532,9 @@ function initToolSwitcher() {
             event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
     });
     dialog.addEventListener('close', () => {
+        clearTimeout(hoverTimer);
+        dropdownPinned = false;
+        closeDropdownMode();
         document.body.style.overflow = previousOverflow;
         triggers.forEach(button => button.setAttribute('aria-expanded', 'false'));
         if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
@@ -565,6 +643,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     /* ─── Check & Display Domain Redirect Notice ─── */
     checkDomainRedirectNotice();
+    initConnectNudge();
 
     /* ─── Initialize Resume Gate Modal ─── */
     initResumeGate();
@@ -839,6 +918,128 @@ function checkDomainRedirectNotice() {
     } catch (e) {
         console.warn('[DomainNotice] Error initializing domain banner:', e);
     }
+}
+
+/* ─── LinkedIn connect nudge (after a meaningful tool action) ─── */
+function initConnectNudge() {
+    const MAJOR_ACTIONS = new Set(['convert', 'build', 'generate', 'calc', 'encode', 'decode', 'encrypt', 'decrypt', 'copy', 'download', 'send', 'open', 'check', 'add_param', 'key_save', 'key_load', 'key_delete']);
+    const SNOOZE_KEY = 'upendra_connect_nudge_snooze_until_v2';
+    const LINKEDIN_URL = 'https://www.linkedin.com/in/upendra-thunuguntla/';
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    let timer;
+    let snoozeUntil = 0;
+    let blockerObserver;
+    let refreshVisible;
+
+    function suppressed() {
+        try {
+            const until = parseInt(localStorage.getItem(SNOOZE_KEY) || '0', 10);
+            return Date.now() < Math.max(snoozeUntil, Number.isNaN(until) ? 0 : until);
+        } catch (e) {
+            console.warn('[ConnectNotice] Unable to read snooze preference:', e);
+            return Date.now() < snoozeUntil;
+        }
+    }
+
+    function snooze(days) {
+        snoozeUntil = Date.now() + days * DAY_MS;
+        try {
+            localStorage.setItem(SNOOZE_KEY, String(snoozeUntil));
+        } catch (e) {
+            console.warn('[ConnectNotice] Unable to save snooze preference:', e);
+        }
+    }
+
+    function show() {
+        if (suppressed()) return;
+        if (refreshVisible) {
+            refreshVisible();
+            return;
+        }
+        if (document.querySelector('#domain-redirect-banner, dialog[open]:not(.is-dropdown)')) {
+            if (!blockerObserver) {
+                blockerObserver = new MutationObserver(() => {
+                    if (!document.querySelector('#domain-redirect-banner, dialog[open]:not(.is-dropdown)')) {
+                        blockerObserver.disconnect();
+                        blockerObserver = null;
+                        show();
+                    }
+                });
+                blockerObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+            }
+            return;
+        }
+
+        const card = document.createElement('aside');
+        card.id = 'connect-nudge';
+        card.className = 'domain-redirect-banner connect-nudge';
+        card.setAttribute('aria-label', 'Connect on LinkedIn');
+        card.innerHTML = `
+            <div class="domain-banner-content">
+                <div class="domain-banner-icon" aria-hidden="true">👋</div>
+                <div class="domain-banner-text">
+                    <div class="domain-banner-title">Glad that helped</div>
+                    <div class="domain-banner-desc">If this tool helped, I'd love to connect with you on LinkedIn.</div>
+                </div>
+            </div>
+            <div class="domain-banner-actions">
+                <a class="domain-banner-btn primary" href="${LINKEDIN_URL}" target="_blank" rel="noopener">Connect on LinkedIn</a>
+                <button type="button" class="domain-banner-btn close" aria-label="Not now" title="Not now">✕</button>
+            </div>
+        `;
+        document.body.appendChild(card);
+        if (typeof track_page_event === 'function') track_page_event('linkedin_view');
+
+        let hideTimer;
+        const hide = () => {
+            clearTimeout(hideTimer);
+            clearTimeout(timer);
+            refreshVisible = null;
+            document.removeEventListener('keydown', onKey);
+            card.classList.remove('show');
+            setTimeout(() => card.remove(), 400);
+        };
+        const onKey = event => { if (event.key === 'Escape') hide(); };
+        const scheduleHide = () => {
+            clearTimeout(hideTimer);
+            if (!card.contains(document.activeElement) &&
+                !(window.matchMedia('(hover: hover)').matches && card.matches(':hover'))) {
+                hideTimer = setTimeout(hide, 15000);
+            }
+        };
+        refreshVisible = scheduleHide;
+        document.addEventListener('keydown', onKey);
+        card.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+        card.addEventListener('mouseleave', scheduleHide);
+        card.addEventListener('focusin', () => clearTimeout(hideTimer));
+        card.addEventListener('focusout', () => setTimeout(scheduleHide, 0));
+
+        card.querySelector('a').addEventListener('click', () => {
+            if (typeof track_page_event === 'function') track_page_event('linkedin_click');
+            snooze(15);
+            hide();
+        });
+        card.querySelector('button').addEventListener('click', () => {
+            if (typeof track_page_event === 'function') track_page_event('linkedin_dismiss');
+            snooze(3);
+            hide();
+        });
+
+        requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('show')));
+        scheduleHide();
+    }
+
+    document.addEventListener('tool:action', event => {
+        const action = event.detail && event.detail.action;
+        if (!MAJOR_ACTIONS.has(action) || suppressed()) return;
+        if (refreshVisible) {
+            refreshVisible();
+            return;
+        }
+        // Wait for live conversions to settle and for the "Copied" toast to clear.
+        clearTimeout(timer);
+        timer = setTimeout(show, 3000);
+    });
 }
 
 /* ─── Toast notification ─── */
