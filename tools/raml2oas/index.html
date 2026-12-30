@@ -405,12 +405,6 @@ types:
             </div>
           </div>
 
-          <!-- Conversion Summary -->
-          <div id="conversion-summary" class="conversion-summary" style="display:none;">
-            <div class="summary-title"><i class="fas fa-check-circle"></i> Conversion Complete</div>
-            <div class="summary-stats" id="summary-stats"></div>
-          </div>
-
           <div class="editor-wrapper">
             <textarea id="oas-output" class="code-output" style="min-height:500px;" readonly
               placeholder="<!-- OpenAPI 3.0 YAML/JSON will appear here after conversion -->"></textarea>
@@ -430,6 +424,12 @@ types:
         <button class="btn btn-primary btn-lg" id="convert-btn" onclick="convertRaml()">
           <i class="fas fa-rotate"></i> Convert to OpenAPI 3.0
         </button>
+      </div>
+
+      <!-- Conversion Summary (spans input and output, so neither editor shifts) -->
+      <div id="conversion-summary" class="conversion-summary" style="display:none;" role="status">
+        <div class="summary-title"><i class="fas fa-check-circle"></i> Conversion Complete</div>
+        <div class="summary-stats" id="summary-stats"></div>
       </div>
 
     </div>

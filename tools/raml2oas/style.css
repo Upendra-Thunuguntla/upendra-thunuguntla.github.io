@@ -81,7 +81,7 @@
     border: 1px solid rgba(16, 185, 129, 0.2);
     border-radius: var(--radius-lg);
     padding: var(--space-md) var(--space-lg);
-    margin-bottom: var(--space-md);
+    margin-top: var(--space-lg);
 }
 .summary-title {
     font-size: 0.85rem;

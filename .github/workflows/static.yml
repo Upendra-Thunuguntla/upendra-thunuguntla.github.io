@@ -87,8 +87,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          # Stage only tool index files — not the entire repo
-          git add 'tools/**/index.html'
+          # Stage only tool index files and the Worker's connector allowlist — not the entire repo
+          git add 'tools/**/index.html' tools/mule-debug-package-finder/connectors.json
           # Commit only if there are staged changes
           git diff --cached --quiet \
             || git commit -m "chore: render debug-packages.csv + update dateModified [skip ci]"

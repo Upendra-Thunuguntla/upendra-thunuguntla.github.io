@@ -75,13 +75,12 @@
 .pkg-table {
     border: 1.5px solid var(--border);
     border-radius: var(--radius-lg);
-    overflow: hidden;
     background: var(--surface-2);
 }
 
 .pkg-row {
     display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.35fr) minmax(0, 2fr) minmax(0, 1.25fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 2.4fr) auto;
     gap: var(--space-md);
     align-items: start;
     min-width: 0;
@@ -98,6 +97,7 @@
 }
 
 .pkg-row-head {
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     background: var(--bg-alt);
     font-size: 0.75rem;
     font-weight: 700;
@@ -143,18 +143,94 @@
     display: contents;
 }
 
-.pkg-col-notes {
+/* Notes live behind a small info button next to the connector name */
+.pkg-note-wrap {
+    position: relative;
+    display: inline-block;
+    margin-left: 0.4rem;
+    vertical-align: 0.1em;
+}
+
+.pkg-note-btn {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 1.15rem;
+    height: 1.15rem;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.55rem;
+    cursor: pointer;
+    transition: color 150ms ease, border-color 150ms ease;
+}
+
+/* Bigger touch target without changing the visual size */
+.pkg-note-btn::after {
+    content: '';
+    position: absolute;
+    inset: -0.6rem;
+}
+
+.pkg-note-btn:hover,
+.pkg-note-btn[aria-expanded="true"] {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+.pkg-note-pop {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    left: -0.5rem;
+    z-index: 20;
     display: flex;
     flex-direction: column;
     gap: var(--space-xs);
+    width: max-content;
+    max-width: min(24rem, calc(100vw - 3rem));
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface, var(--bg-alt));
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
     color: var(--text-subtle);
-    font-size: 0.75rem;
-    line-height: 1.45;
-    min-width: 0;
+    font-size: 0.78rem;
+    font-weight: 400;
+    line-height: 1.5;
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 120ms ease, visibility 0s linear 120ms;
 }
 
-.pkg-note {
-    color: var(--text-subtle);
+.pkg-note-btn[aria-expanded="true"] + .pkg-note-pop,
+.pkg-note-btn:focus-visible + .pkg-note-pop {
+    visibility: visible;
+    opacity: 1;
+    transition: opacity 120ms ease;
+}
+
+@media (hover: hover) {
+    .pkg-note-wrap:hover .pkg-note-pop {
+        visibility: visible;
+        opacity: 1;
+        transition: opacity 120ms ease;
+    }
+}
+
+.pkg-note-wrap.is-dismissed .pkg-note-pop {
+    visibility: hidden;
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pkg-note-btn,
+    .pkg-note-pop {
+        transition: none;
+    }
 }
 
 .pkg-muted {
@@ -242,5 +318,19 @@
         justify-content: flex-start;
         border-top: 1px dashed var(--border);
         padding-top: var(--space-sm);
+    }
+
+    .pkg-col-connector {
+        position: relative;
+    }
+
+    .pkg-note-wrap {
+        position: static;
+    }
+
+    .pkg-note-pop {
+        left: 0;
+        top: calc(100% + 0.35rem);
+        max-width: 100%;
     }
 }

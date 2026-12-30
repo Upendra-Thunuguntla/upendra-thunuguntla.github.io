@@ -12,7 +12,7 @@ Searchable directory of MuleSoft connector debug/logger package names, with one-
 - Click a package chip to copy just that package, or use the log4j icon to copy the row's full `<AsyncLogger>` snippet
 - Show version notes and special driver instructions where available
 - Sort by Most Copied (live, anonymous usage counts), A–Z, or Z–A
-- Connector/package data is static and local; only anonymous package-copy counts use the ranking API
+- Connector/package data is static and local; only anonymous per-connector copy counts use the ranking API
 
 ## Data
 Connector data lives in [`debug-packages.csv`](./debug-packages.csv) with these columns:

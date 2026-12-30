@@ -9,7 +9,7 @@
 const RANKS_API = 'https://upendra.fyi/api/pkg-ranks/ranks';
 const TRACK_API = 'https://upendra.fyi/api/pkg-ranks/track';
 
-let packageRanks = {};
+let connectorRanks = {};
 
 document.addEventListener('DOMContentLoaded', init);
 
@@ -23,12 +23,24 @@ function init() {
 
     if (rowsContainer) {
         rowsContainer.addEventListener('click', (e) => {
+            const noteBtn = e.target.closest('.pkg-note-btn');
             const chip = e.target.closest('.pkg-chip');
             const copyLog4jBtn = e.target.closest('.pkg-copy-log4j');
-            if (chip) copyChipPackage(chip);
+            if (noteBtn) toggleNote(noteBtn);
+            else if (chip) copyChipPackage(chip);
             else if (copyLog4jBtn) copyLog4j(copyLog4jBtn);
         });
     }
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.pkg-note-wrap')) closeNotes();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeNotes();
+            dismissFocusedNote();
+        }
+    });
 
     // Sort immediately using whatever we have (all-zero scores ⇒ alphabetical
     // tie-break) so the page isn't stuck in raw CSV order while ranks load.
@@ -36,30 +48,59 @@ function init() {
     loadRanks();
 }
 
+/* ─── Notes popover (hover/focus handled in CSS; click/tap toggles) ─── */
+function toggleNote(btn) {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    closeNotes();
+    btn.closest('.pkg-note-wrap').classList.remove('is-dismissed');
+    btn.setAttribute('aria-expanded', String(open));
+}
+
+// Escape makes the focused button :focus-visible, so keep its note hidden until focus moves on.
+function dismissFocusedNote() {
+    const active = document.activeElement;
+    if (!active || !active.classList.contains('pkg-note-btn')) return;
+    const wrap = active.closest('.pkg-note-wrap');
+    wrap.classList.add('is-dismissed');
+    active.addEventListener('blur', () => wrap.classList.remove('is-dismissed'), { once: true });
+}
+
+function closeNotes() {
+    document.querySelectorAll('.pkg-note-btn[aria-expanded="true"]').forEach(btn => {
+        btn.setAttribute('aria-expanded', 'false');
+    });
+}
+
 /* ─── Live rank data (anonymous copy counters via Cloudflare Worker) ─── */
 function loadRanks() {
     fetch(RANKS_API)
         .then(res => (res.ok ? res.json() : {}))
         .then(data => {
-            packageRanks = data && typeof data === 'object' ? data : {};
+            connectorRanks = data && typeof data === 'object' ? data : {};
             const sortSelect = document.getElementById('pkg-sort');
             applySort(sortSelect ? sortSelect.value : 'rank');
         })
         .catch(() => { /* ranking API unavailable — static CSV order remains */ });
 }
 
-function trackCopy(pkg) {
+// Ranks are keyed by connector (packages can be shared across connectors). The ⚠️
+// "unverified" marker is stripped so a count survives the row being verified later.
+// Keep in sync with rankKey() in scripts/render-debug-packages.js.
+function rankKey(row) {
+    return row.dataset.connector.replace(/^[\u26A0\uFE0F\s]+/, '').trim();
+}
+
+function trackCopy(row) {
     fetch(TRACK_API, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ package: pkg }),
+        body: JSON.stringify({ connector: rankKey(row) }),
         keepalive: true
     }).catch(() => { /* best-effort only — never block the copy UX */ });
 }
 
 function rowScore(row) {
-    return row.dataset.packages.split(',').map(p => p.trim()).filter(Boolean)
-        .reduce((sum, p) => sum + (packageRanks[p] || 0), 0);
+    return connectorRanks[rankKey(row)] || 0;
 }
 
 /* ─── Sorting (reorders the pre-rendered rows in place) ─── */
@@ -123,7 +164,7 @@ function copyChipPackage(chip) {
     chip.classList.add('pkg-chip-copied');
     clearTimeout(chip._copiedTimer);
     chip._copiedTimer = setTimeout(() => chip.classList.remove('pkg-chip-copied'), 1200);
-    trackCopy(chip.dataset.package);
+    trackCopy(chip.closest('.pkg-row'));
 }
 
 function copyLog4j(btn) {
@@ -136,5 +177,5 @@ function copyLog4j(btn) {
         .join('\n');
     copyToClipboard(snippet, btn);
     if (typeof track_event === 'function') track_event('copy');
-    packages.forEach(trackCopy);
+    trackCopy(row);
 }

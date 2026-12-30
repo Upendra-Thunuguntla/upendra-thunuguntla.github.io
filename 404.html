@@ -584,6 +584,24 @@
         padding: var(--space-2xl) var(--space-md);
       }
     }
+    /* Keep recovery actions and search prominent. */
+    .not-found-hero { min-height: auto; padding: 6rem 1.5rem 4rem; }
+    .not-found-code { font-size: clamp(4rem, 12vw, 7rem); filter: none; }
+    .not-found-badge { background: var(--surface); box-shadow: none; }
+    .not-found-badge .pulse-dot { animation: none; box-shadow: none; }
+    .btn-warp, .btn-warp:hover {
+      background: var(--button-bg);
+      color: var(--button-text);
+      box-shadow: none;
+      transform: none;
+    }
+    .tool-card-404 { animation: none; }
+    .tool-card-404:hover { transform: none; box-shadow: var(--shadow-sm); }
+    .search-input:focus { box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.2); }
+    @media (max-width: 480px) {
+      .tools-grid-404 { grid-template-columns: minmax(0, 1fr); }
+      .search-box-wrap { min-width: 0; }
+    }
   </style>
 </head>
 
@@ -619,36 +637,34 @@
   <main>
     <!-- 404 Hero Section -->
     <section class="not-found-hero" aria-labelledby="hero-404-heading">
-      <canvas id="matrix-canvas"></canvas>
-      
       <div class="hero-content">
         <div class="not-found-badge">
           <span class="pulse-dot"></span>
-          <span>HTTP 404 — UNMAPPED INTEGRATION ENDPOINT</span>
+          <span>Page not found</span>
         </div>
 
         <div class="not-found-code-wrap">
           <div class="not-found-code" aria-hidden="true">404</div>
         </div>
 
-        <h1 class="not-found-title" id="hero-404-heading">Lost in the Integration Cosmos?</h1>
+        <h1 class="not-found-title" id="hero-404-heading">This page isn't here.</h1>
         
         <p class="not-found-desc">
-          The requested route <code id="current-url-path">/unknown-route</code> could not be located on this server.
-          Don't worry—the toolkit matrix below dynamically shuffles all <strong>13 developer tools</strong> on every load!
+          We couldn't find <code id="current-url-path">/unknown-route</code>.
+          Head home or find a tool below.
         </p>
 
         <div class="hero-actions">
           <button class="btn btn-warp btn-lg" id="warp-btn" onclick="warpToRandomTool()">
-            🎲 Warp to Random Tool 🚀
+            Try a random tool
           </button>
 
           <button class="btn btn-shuffle btn-lg" onclick="reshuffleTools()">
-            🔀 Reshuffle Matrix
+            Shuffle tools
           </button>
 
           <a href="/" class="btn btn-outline btn-lg">
-            🏠 Back to Home
+            Back to home
           </a>
         </div>
       </div>
@@ -658,7 +674,7 @@
     <section class="tools-matrix-container" id="tools-matrix" aria-labelledby="tools-matrix-heading">
       <div class="tools-matrix-header">
         <h2 class="tools-matrix-title" id="tools-matrix-heading">
-          🛠️ Available Developer Toolkit
+          Developer tools
         </h2>
         <div class="shuffle-status-tag" id="shuffle-status">
           <span>✨ Randomized Order Active (13 Tools)</span>
@@ -668,7 +684,7 @@
       <!-- Control Bar: Live Search & Category Filter -->
       <div class="tools-control-bar">
         <div class="search-box-wrap">
-          <input type="text" id="tool-search" class="search-input" placeholder="🔍 Search developer tools by keyword, specification, or category..." aria-label="Search tools">
+          <input type="text" id="tool-search" class="search-input" placeholder="Search tools" aria-label="Search tools">
         </div>
 
         <div class="category-pills" id="category-pills">

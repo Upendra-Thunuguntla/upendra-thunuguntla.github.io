@@ -62,6 +62,10 @@
             Object.prototype.hasOwnProperty.call(actions, name) ? actions[name] : null;
         if (!action || tool === 'home') return;
 
+        try {
+            document.dispatchEvent(new CustomEvent('tool:action', { detail: { action: action } }));
+        } catch (e) { /* CustomEvent unsupported; nudge is optional */ }
+
         if (liveActions[action]) {
             clearTimeout(pending[action]);
             pending[action] = setTimeout(function () {
